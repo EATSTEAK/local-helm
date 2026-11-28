@@ -12,7 +12,7 @@ config:
   EMBEDDING_MODEL: gemini-embedding-2-preview
   EMBEDDING_DIMENSIONS: "1536"
   RESEARCH_CRAWL_ENABLED: "true"
-  BETTER_AUTH_TRUSTED_ORIGINS: https://sake.triflam.team,https://sake.koohyom.in,http://localhost:5173
+  BETTER_AUTH_TRUSTED_ORIGINS: https://sake.triflam.team,https://sake.koohyom.in,http://localhost:5173,https://*.sake.triflam.team
 ingress:
   enabled: true
   className: nginx

@@ -1,2 +1,5 @@
 namespace: sake
 appName: sake
+workTraceRedis:
+  enabled: true
+  secretName: sake-work-trace-redis-auth

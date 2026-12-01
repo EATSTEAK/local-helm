@@ -1,0 +1,155 @@
+{{- if .Values.workTraceRedis.enabled }}
+{{- $name := "sake-work-trace-redis" }}
+{{- $labels := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" .Release.Name "app.kubernetes.io/component" "work-trace-redis" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "sake-deps.namespace" . }}
+  labels:
+    {{- include "sake-deps.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/component: work-trace-redis
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- toYaml $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: "redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              hash=$(cat /run/work-trace-auth/password-sha256)
+              case "$hash" in ''|*[!0-9a-f]*) exit 1;; esac
+              [ "${#hash}" -eq 64 ]
+              # Feed the verifier via stdin, not process arguments.
+              exec redis-server - <<EOF
+              bind 0.0.0.0
+              port 6379
+              protected-mode yes
+              dir /
+              save ""
+              appendonly no
+              databases 1
+              maxmemory 128mb
+              maxmemory-policy noeviction
+              maxmemory-clients 64mb
+              user default reset off
+              user work-trace reset on #$hash ~fluose:work-trace-body:v1:* +config|get +info +mget +set +client|setinfo
+              EOF
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            tcpSocket:
+              port: redis
+          livenessProbe:
+            tcpSocket:
+              port: redis
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          volumeMounts:
+            - name: auth
+              mountPath: /run/work-trace-auth
+              readOnly: true
+      volumes:
+        - name: auth
+          secret:
+            secretName: {{ required "workTraceRedis.secretName is required" .Values.workTraceRedis.secretName | quote }}
+            defaultMode: 0440
+            items:
+              - key: password-sha256
+                path: password-sha256
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "sake-deps.namespace" . }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- toYaml $labels | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "sake-deps.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $labels | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: sake-worker
+              app.kubernetes.io/instance: sake-worker
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: sake-studio
+              app.kubernetes.io/instance: sake-studio
+      ports:
+        - protocol: TCP
+          port: 6379
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sake-studio-ingress-only
+  namespace: {{ include "sake-deps.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sake-studio
+      app.kubernetes.io/instance: sake-studio
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # Keep cluster peers from bypassing Studio's existing Basic auth.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+              app.kubernetes.io/instance: ingress-nginx
+              app.kubernetes.io/component: controller
+      ports:
+        - protocol: TCP
+          port: 4111
+{{- end }}

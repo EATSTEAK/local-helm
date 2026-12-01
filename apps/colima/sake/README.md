@@ -126,6 +126,64 @@ tag: main-<sha>
 targets: [{"file":"apps/colima/sake/api-values.yaml","path":"image.tag"},{"file":"apps/colima/sake/worker-values.yaml","path":"image.tag"},{"file":"apps/colima/sake/studio-values.yaml","path":"image.tag"}]
 ```
 
+## Development Work trace bodies
+
+The Worker and Studio alone get the `colima-sake-development` profile and a
+credential for `sake-work-trace-redis`. The app verifies `sake-postgres` and
+`sake-minio` / `sake-dev` before collecting. Eligible new Work defaults to body
+capture unless the owning organization opted out via #261; nothing is backfilled.
+This is not the queue Redis. Do not attach storage, snapshots, backups or
+replicas. `noeviction` rejects new writes under memory pressure without deleting
+unexpired records. The app owns the at-most-24-hour deadline (`SET PXAT … NX`).
+
+**Do not merge to activate until separately approved.** First confirm the linked
+app change has merged and the matching Worker and Studio images are pinned and
+running through the usual image update process. Review which data will enter
+eligible Work; do not enable capture for unclassified customer documents or
+protected personal data. Then verify the access assumptions and provision both
+Secrets before merging: the Redis pod requires its verifier to start, and the
+optional client Secret needs to exist when both app pods start for capture to work.
+
+After approval, in a verified Colima context, an operator can create both Secrets
+with a single fresh password. Use private temporary files (prefer RAM-backed
+storage), keep shell tracing off, and never print or commit their contents:
+
+```sh
+(
+  set +x
+  set -eu
+  umask 077
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  password=$(openssl rand -hex 32)
+  printf '%s' "$password" | openssl dgst -sha256 -r | cut -d ' ' -f1 > "$tmp/hash"
+  printf 'redis://work-trace:%s@sake-work-trace-redis:6379' "$password" > "$tmp/url"
+  unset password
+  kubectl --context "$COLIMA_CONTEXT" -n sake create secret generic sake-work-trace-redis-auth \
+    --from-file=password-sha256="$tmp/hash"
+  kubectl --context "$COLIMA_CONTEXT" -n sake create secret generic sake-work-trace-redis-client \
+    --from-file=FLUOSE_WORK_TRACE_REDIS_URL="$tmp/url"
+)
+```
+
+The URL must not select a numbered DB. Restrict both Secrets, pod creation and
+label changes, exec/port-forward, and node/admin access. Redis uses authenticated
+plaintext TCP inside the cluster; NetworkPolicy is not encryption. The policy
+needs an enforcing CNI and no overlapping allow policies. It limits Redis to
+same-namespace Worker/Studio pods and restricts Studio ingress to ingress-nginx,
+where existing Basic auth guards trace details. Confirm only approved development
+superadmins hold those credentials and verify no alternate route bypasses Basic
+auth. Node-local access and privileged Kubernetes operations are outside the
+policy. Confirm no backup process can access the diagnostic store.
+
+After a separately approved rollout, use synthetic Work to verify authorized
+Studio reads, denial through unauthorized and direct paths, `private, no-store`,
+expiry, and absence of excluded content. To roll back, first remove the profile
+and client reference from both apps and confirm they no longer serve or collect
+bodies. Let existing bodies expire by their original deadlines, then remove the
+diagnostic resources and Secrets. Do not change the queue Redis or shared
+PostgreSQL traces. The cutover procedure below is for the queue Redis only.
+
 ## Redis persistence cutover
 
 An existing ephemeral Redis must be migrated **before** deploying the persistence

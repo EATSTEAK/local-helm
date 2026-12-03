@@ -58,6 +58,10 @@ redis:
       cpu: 500m
       memory: 512Mi
 
+workTraceRedis:
+  enabled: false
+  secretName: ""
+
 minio:
   enabled: true
   image:

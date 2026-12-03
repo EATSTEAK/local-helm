@@ -10,7 +10,9 @@ secretRefs:
     optional: false
   - name: sake-runtime-secrets
     optional: false
+workTraceRedisUrlSecret: sake-work-trace-redis-client
 config:
+  FLUOSE_DEPLOYMENT_PROFILE: colima-sake-development
   LLM_BASE_URL: http://host.docker.internal:8317/v1
   LLM_MODEL: gpt-6-luna
   EMBEDDING_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai
@@ -23,5 +25,7 @@ config:
   LANGSMITH_ENDPOINT: https://apac.api.smith.langchain.com
   LANGSMITH_PROJECT: sake-local
   LANGSMITH_FULL_TRACE_MODE: "off"
-  CRAWL4AI_USER_AGENT: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/116.0.0.0 Safari/537.36"
+  CRAWL4AI_USER_AGENT: >-
+    Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36
+    Chrome/116.0.0.0 Safari/537.36
   LLM_TIMEOUT_MS: 6000000

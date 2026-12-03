@@ -10,8 +10,10 @@ secretRefs:
     optional: false
   - name: sake-runtime-secrets
     optional: false
+workTraceRedisUrlSecret: sake-work-trace-redis-client
 config:
-  # Interactive workflows are restricted to this authenticated development deployment.
+  FLUOSE_DEPLOYMENT_PROFILE: colima-sake-development
+  # Interactive workflows are restricted to this authenticated deployment.
   NODE_ENV: development
   MASTRA_HOST: "0.0.0.0"
   LLM_BASE_URL: http://host.docker.internal:8317/v1
@@ -34,7 +36,8 @@ ingress:
   host: studio-sake.koohyom.in
   annotations:
     external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
-    external-dns.alpha.kubernetes.io/target: 9b1820c5-3168-4638-a1f0-9fe1585eda94.cfargotunnel.com
+    external-dns.alpha.kubernetes.io/target: >-
+      9b1820c5-3168-4638-a1f0-9fe1585eda94.cfargotunnel.com
     nginx.ingress.kubernetes.io/auth-type: basic
     nginx.ingress.kubernetes.io/auth-secret: sake-studio-basic-auth
     nginx.ingress.kubernetes.io/auth-realm: "Authentication Required"

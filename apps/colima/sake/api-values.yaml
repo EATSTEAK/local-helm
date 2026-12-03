@@ -1,7 +1,7 @@
 namespace: sake
 image:
   repository: ghcr.io/triflam/sake-api
-  tag: main-91c2942
+  tag: main-58b5b43
   pullPolicy: IfNotPresent
 imagePullSecrets:
   - name: ghcr-auth

@@ -10,7 +10,11 @@ secretRefs:
     optional: false
   - name: sake-runtime-secrets
     optional: false
+resources:
+  limits:
+    memory: 2Gi
 config:
+  WORKER_CONCURRENCY: "4"
   LLM_BASE_URL: http://host.docker.internal:8317/v1
   LLM_MODEL: gpt-6-luna
   EMBEDDING_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai

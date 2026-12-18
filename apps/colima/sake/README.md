@@ -126,6 +126,19 @@ tag: main-<sha>
 targets: [{"file":"apps/colima/sake/api-values.yaml","path":"image.tag"},{"file":"apps/colima/sake/worker-values.yaml","path":"image.tag"},{"file":"apps/colima/sake/studio-values.yaml","path":"image.tag"}]
 ```
 
+## Restart the local stack
+
+The Colima overlay keeps Sake at zero replicas and skips the API database and
+MinIO bucket hooks while the stack is off. It leaves PVCs, Services, and Secrets
+in place.
+
+To restart, revert the shutdown changes in Git. Wait for `sake-deps`, then the
+API, then the worker and Studio. If the four Helm releases still have the local
+`sake-local-stop` suspension, remove it only after Flux has applied the desired
+HelmRelease specs. Verify that the original PVCs are still bound. Resume only
+the BullMQ queues paused for the shutdown, using `Queue.resume()` for
+`agentic-work-run-kickoffs` and `product-version-ingestion` on `sake-redis`.
+
 ## Redis persistence cutover
 
 An existing ephemeral Redis must be migrated **before** deploying the persistence

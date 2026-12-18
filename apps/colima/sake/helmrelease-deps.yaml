@@ -7,6 +7,21 @@ spec:
   interval: 10m0s
   releaseName: sake-deps
   targetNamespace: sake
+  install:
+    disableHooks: true
+  upgrade:
+    disableHooks: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment|StatefulSet
+            patch: |-
+              - op: add
+                path: /spec/replicas
+                value: 0
   chart:
     spec:
       chart: ./charts/sake-deps

@@ -7,6 +7,12 @@ spec:
   interval: 10m0s
   releaseName: sake-api
   targetNamespace: sake
+  values:
+    replicaCount: 0
+  install:
+    disableHooks: true
+  upgrade:
+    disableHooks: true
   dependsOn:
     - name: sake-deps
   chart:

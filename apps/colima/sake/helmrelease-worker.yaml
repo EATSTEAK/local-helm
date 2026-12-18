@@ -7,6 +7,8 @@ spec:
   interval: 10m0s
   releaseName: sake-worker
   targetNamespace: sake
+  values:
+    replicaCount: 0
   dependsOn:
     - name: sake-deps
     - name: sake-api

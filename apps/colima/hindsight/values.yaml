@@ -1,0 +1,92 @@
+existingSecret: hindsight-provider
+postgresql:
+  enabled: false
+  external:
+    host: shared-postgres.default.svc.cluster.local
+    database: hindsight
+    username: hindsight
+    existingSecret: hindsight-db
+    existingSecretPasswordKey: postgres-password
+worker:
+  enabled: false
+controlPlane:
+  enabled: false
+serviceAccount:
+  create: false
+podSecurityContext:
+  seccompProfile: {type: RuntimeDefault}
+api:
+  image:
+    repository: ghcr.io/vectorize-io/hindsight-api
+    # Linux arm64 image for upstream release 1.4.0.
+    tag: "1.4.0-slim@sha256:\
+      77c6753b855c252d886d6d80d96a260fd980ca3055b1e9d14bd5f3cd005b7912"
+  # Use the upstream ASGI entry point without the CLI's database URL banner.
+  command:
+    - uvicorn
+    - hindsight_api.server:app
+    - --host
+    - 0.0.0.0
+    - --port
+    - "8888"
+    - --log-level
+    - warning
+    - --no-access-log
+    - --timeout-graceful-shutdown
+    - "5"
+  strategy:
+    type: Recreate
+  automountServiceAccountToken: false
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  startupProbe:
+    httpGet: {path: /health/live, port: http}
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 60
+  env:
+    # Do not fall back to the chart's bundled LLM model choice.
+    HINDSIGHT_API_LLM_MODEL: null
+    HINDSIGHT_API_DB_POOL_MIN_SIZE: "1"
+    HINDSIGHT_API_DB_POOL_MAX_SIZE: "5"
+    HINDSIGHT_API_WORKER_ID: hindsight-colima
+    HINDSIGHT_API_WORKER_MAX_SLOTS: "2"
+    HINDSIGHT_API_WORKER_CONSOLIDATION_RESERVED_SLOTS: "1"
+    HINDSIGHT_API_LLM_MAX_CONCURRENT: "2"
+    HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: "4096"
+    HINDSIGHT_API_EMBEDDINGS_MAX_CONCURRENT_REQUESTS: "2"
+    HINDSIGHT_API_ENABLE_KB: "false"
+    HINDSIGHT_API_MCP_ENABLED: "false"
+    HINDSIGHT_API_LOG_LEVEL: warning
+    HINDSIGHT_API_TENANT_EXTENSION: >-
+      hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+  extraEnv:
+    - name: HINDSIGHT_API_LLM_PROVIDER
+      valueFrom:
+        secretKeyRef:
+          name: hindsight-provider
+          key: HINDSIGHT_API_LLM_PROVIDER
+    - name: HINDSIGHT_API_LLM_MODEL
+      valueFrom:
+        secretKeyRef:
+          name: hindsight-provider
+          key: HINDSIGHT_API_LLM_MODEL
+    - name: HINDSIGHT_API_LLM_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: hindsight-provider
+          key: HINDSIGHT_API_LLM_API_KEY
+    - name: HINDSIGHT_API_EMBEDDINGS_PROVIDER
+      valueFrom:
+        secretKeyRef:
+          name: hindsight-provider
+          key: HINDSIGHT_API_EMBEDDINGS_PROVIDER
+    - name: HINDSIGHT_API_RERANKER_PROVIDER
+      valueFrom:
+        secretKeyRef:
+          name: hindsight-provider
+          key: HINDSIGHT_API_RERANKER_PROVIDER
+    - name: HINDSIGHT_API_TENANT_API_KEY
+      valueFrom:
+        secretKeyRef: {name: hindsight-auth, key: api-key}

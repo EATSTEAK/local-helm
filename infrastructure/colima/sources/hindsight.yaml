@@ -1,0 +1,15 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: hindsight
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: oci://ghcr.io/vectorize-io/charts/hindsight
+  ref:
+    # Hindsight chart 1.4.0.
+    digest: "sha256:\
+      c141ce73460157228eb81915a3a406346f03414a34abd631c57ed2e2ac5a18f3"
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

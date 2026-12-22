@@ -4,6 +4,7 @@ resources:
   - canvas
   - flamres
   - grimmory
+  - hindsight
   - insights-write
   - ns2-alert-bot
   - open-webui

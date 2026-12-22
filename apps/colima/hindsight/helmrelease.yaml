@@ -1,0 +1,30 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hindsight
+  namespace: default
+spec:
+  interval: 10m0s
+  releaseName: hindsight
+  dependsOn:
+    - name: shared-postgres
+  chartRef:
+    kind: OCIRepository
+    name: hindsight
+    namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: hindsight-values
+      valuesKey: values.yaml
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: hindsight-api
+            patch: |
+              - op: add
+                path: /spec/template/metadata/labels/shared-postgres-client
+                value: "true"
